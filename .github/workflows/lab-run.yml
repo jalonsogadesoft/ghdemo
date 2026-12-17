@@ -1,0 +1,77 @@
+name: GH600 Practicas Web 
+on: 
+  workflow_dispatch: 
+    inputs: 
+      exercise: 
+        description: Laboratorio a ejecutar 
+        required: true 
+        type: choice 
+        options: 
+          - tests 
+          - mcp 
+          - handoff 
+          - handoff-fail 
+          - evaluation 
+          - drift 
+permissions: 
+  contents: read 
+jobs: 
+  practice: 
+    runs-on: ubuntu-latest 
+    steps: 
+      - uses: actions/checkout@v4 
+      - uses: actions/setup-python@v5 
+        with: 
+          python-version: '3.11' 
+      - name: Ejecutar actividad seleccionada 
+        shell: bash 
+        env: 
+          EXERCISE: ${{ inputs.exercise }} 
+        run: | 
+          set -euo pipefail 
+          case "$EXERCISE" in 
+            tests) 
+              python -m unittest discover -s tests -v ;; 
+            mcp) 
+              python -m pip install 'mcp[cli]>=1,<2' 
+              python tools/check_mcp.py ;; 
+            handoff) 
+              python tools/orchestrate.py ;; 
+            handoff-fail) 
+              python - <<'PYCODE' 
+          from pathlib import Path
+          p = Path('tests/test_pricing.py') 
+          s = p.read_text(encoding='utf-8') 
+          assert 'calculate_total(2, 10), 20.0' in s 
+          p.write_text(s.replace('calculate_total(2, 10), 20.0', 
+                                 'calculate_total(2, 10), 999.0'), encoding='utf-8') 
+          PYCODE 
+              if python tools/orchestrate.py; then 
+                echo 'ERROR: la orquestacion debio fallar'; exit 1 
+              else 
+                echo 'OK: se detecto un fallo intencionado en el runner' 
+              fi ;; 
+            evaluation) 
+              python tools/evaluate.py ;; 
+            drift) 
+              python - <<'PYCODE' 
+          from pathlib import Path 
+          p = Path('src/pricing.py') 
+          s = p.read_text(encoding='utf-8') 
+          assert '0 <= discount_pct <= 100' in s 
+          p.write_text(s.replace('0 <= discount_pct <= 100', 
+                                 '0 <= discount_pct <= 200'), encoding='utf-8') 
+          PYCODE 
+              if python tools/evaluate.py; then 
+                echo 'ERROR: la deriva debio detectarse'; exit 1 
+              else 
+                echo 'OK: se detecto una deriva intencionada en el runner' 
+              fi ;; 
+          esac 
+      - name: Guardar informes del runner 
+        if: always() 
+        uses: actions/upload-artifact@v4 
+        with: 
+          name: gh600-${{ inputs.exercise }}-${{ github.run_number }} 
+          path: artifacts/ 
+          if-no-files-found: ignore 
