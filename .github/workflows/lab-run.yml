@@ -15,6 +15,8 @@ on:
           - drift 
 permissions: 
   contents: read 
+env: 
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true" 
 jobs: 
   practice: 
     runs-on: ubuntu-latest 
