@@ -11,6 +11,12 @@ class IncidentTests(unittest.TestCase):
         create_incident("  Acceso   bloqueado ", "No entra", "alta", self.items, "identidad")
         self.assertEqual(self.items[0]["title"], "Acceso bloqueado")
         self.assertEqual(len(list_incidents(self.items, category="identidad")), 1)
+
+    def test_search_by_text(self):
+        create_incident("Error VPN", "Fallo", "media", self.items)
+        create_incident("Impresora", "Fallo", "media", self.items)
+        self.assertEqual(len(list_incidents(self.items, text="vpn")), 1)
+        self.assertEqual(len(list_incidents(self.items, text="ausente")), 0)
  
     def test_duplicate_case_insensitive(self):
         create_incident("Error VPN", "Fallo", "media", self.items)
